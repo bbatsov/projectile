@@ -24,6 +24,7 @@
   - Build tools that compute their members rather than declaring them (Gradle, Bazel) keep using the scan, which is why it remains the fallback.
 - [#2163](https://github.com/bbatsov/projectile/pull/2163): Add `projectile-switch-to-buffer-in-sibling-projects` (`s-p n b`), `projectile-multi-occur-in-sibling-projects` (`s-p n o`) and `projectile-todos-in-sibling-projects` (`s-p n t`), so buffers and annotations follow the same family as files and searches.
   - `projectile-switch-to-buffer-in-projects` joins the two existing generic commands, and `projectile-todos` now shares one implementation with its group form.
+- [#2202](https://github.com/bbatsov/projectile/pull/2202): `projectile-run-task` now also offers the recipes of the modules a justfile declares with `mod` (and `mod?`), qualified the way just names them (`just:foo::build`), including nested modules and modules with an explicit path ([#2158](https://github.com/bbatsov/projectile/issues/2158)).
 
 ### Changes
 
