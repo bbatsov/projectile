@@ -5950,6 +5950,7 @@ If KIND is not provided, a list of possible kinds can be chosen."
         (setq kind (if (= (length available-kinds) 1)
                        (car available-kinds)
                      (intern (projectile-completing-read "Kind: " available-kinds
+                                                         :category nil
                                                          :caller 'projectile-read-file))))
       (user-error "No related files found")))
 
@@ -6449,6 +6450,7 @@ Return the chosen (KIND . SPEC) entry."
                             (projectile--file-kind-name (car entry)))
                           file-kinds))
            (choice (projectile-completing-read prompt names
+                                               :category nil
                                                :caller 'projectile-find-file-of-kind)))
       (assq (intern (concat ":" choice)) file-kinds))))
 
@@ -6499,6 +6501,7 @@ arg INVALIDATE-CACHE invalidates the cache first."
                         candidates))
          (choice (projectile-completing-read
                   "Related file kind: " names
+                  :category nil
                   :caller 'projectile-toggle-related-file)))
     (alist-get (intern (concat ":" choice)) candidates)))
 
@@ -7083,6 +7086,7 @@ select a name of a command preset, or opt a manual command by selecting
       (projectile-completing-read
        "Use preset: "
        (append preset-names `(,projectile--cmake-no-preset))
+       :category nil
        :caller nil)
     projectile--cmake-no-preset))
 
@@ -14605,6 +14609,7 @@ compilation buffer named after the task."
     (let* ((last-task (car (gethash project-root projectile-last-task-map)))
            (task-name (projectile-completing-read
                        "Run task: " (mapcar #'car tasks)
+                       :category nil
                        ;; a task that has since been removed is no default
                        :default (car (assoc last-task tasks))))
            (task (assoc task-name tasks)))

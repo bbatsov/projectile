@@ -244,6 +244,7 @@ returned."
                 :to-have-been-called-with
                 "Use preset: "
                 `("user-debug" "release" "debug" ,projectile--cmake-no-preset)
+                :category nil
                 :caller nil)))))
 
 (describe "CMake command generation"

@@ -481,6 +481,44 @@
       (expect (alist-get 'category (cdr (funcall table "" nil 'metadata)))
               :to-be 'buffer))))
 
+;; A prompt for a name must not claim its candidates are project files, or
+;; marginalia annotates them as files and embark offers to open them.
+(describe "prompts that offer names"
+  :var (category)
+  (before-each
+    (setq category 'unset)
+    (spy-on 'projectile-prepend-project-name :and-call-fake #'identity)
+    (spy-on 'completing-read :and-call-fake
+            (lambda (_prompt table &rest _)
+              (setq category
+                    (assq 'category (cdr (funcall table "" nil 'metadata))))
+              (car (all-completions "" table)))))
+
+  (it "advertise no category for tasks"
+    (spy-on 'projectile-acquire-root :and-return-value "/proj/")
+    (spy-on 'projectile-project-tasks :and-return-value '(("lint" . "make lint")))
+    (spy-on 'projectile--run-task)
+    (projectile-run-task nil)
+    (expect category :to-be nil))
+
+  (it "advertise no category for file kinds"
+    (spy-on 'projectile--file-kinds :and-return-value '((:controller . spec)))
+    (expect (projectile--read-file-kind "Kind: ") :to-equal '(:controller . spec))
+    (expect category :to-be nil))
+
+  (it "advertise no category for the kinds of related files"
+    (spy-on 'projectile--related-files-kinds :and-return-value '(:test :impl))
+    (spy-on 'projectile--related-files :and-return-value '("a.el"))
+    (spy-on 'projectile-expand-root :and-call-fake #'identity)
+    (projectile--find-related-file "b.el")
+    (expect category :to-be nil))
+
+  (it "advertise no category for the targets of a related file toggle"
+    (spy-on 'projectile--related-file-candidates :and-return-value
+            '((:model . "m.rb") (:view . "v.erb")))
+    (projectile--read-related-file-target "c.rb")
+    (expect category :to-be nil)))
+
 (describe "projectile-completing-read defaults"
   (before-each
     (spy-on 'projectile-prepend-project-name :and-call-fake
