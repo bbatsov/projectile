@@ -42,6 +42,7 @@
 - [#2206](https://github.com/bbatsov/projectile/pull/2206): Listing the known projects is faster with `projectile-ignored-projects` set: its entries are symlink-resolved once per listing, not once per project.
 - [#2206](https://github.com/bbatsov/projectile/pull/2206): The search and replace reviewers scan a large file with many matches much faster: line numbers are counted from the previous match instead of from the top of the file.
 - [#2206](https://github.com/bbatsov/projectile/pull/2206): `projectile-replace` and the replace reviewer no longer slow down on large projects when narrowing a literal search to the files of the project.
+- [#2213](https://github.com/bbatsov/projectile/pull/2213): Matching files against the ignore rules is several times faster, which shows when listing a project of tens of thousands of files with a command that cannot take the rules itself ([#2198](https://github.com/bbatsov/projectile/issues/2198)).
 - [#2205](https://github.com/bbatsov/projectile/pull/2205): Deprecate `projectile-ag` and the `ag` search backend, to be removed in Projectile 4.0. The Silver Searcher has not been developed since 2020 and the `ag` package is archived; `projectile-ripgrep` and `projectile-search-review` take its place.
   - Running `projectile-ripgrep` through the archived `ripgrep` package is deprecated as well, in favour of the `rg` package.
   - Each warns once per session when used.

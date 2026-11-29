@@ -3432,15 +3432,16 @@ pass through (with `!' translated to `^')."
       (setq i (1+ i)))
     (apply #'concat (nreverse fragments))))
 
-(defun projectile--ignore-pattern-to-regexp (pattern)
-  "Translate an ignore/ensure PATTERN into a regexp.
-The regexp matches root-relative paths using gitignore rules: a
-pattern without a slash matches the file name or any directory
-segment anywhere in the tree, while a pattern containing a slash is
-anchored at the project root (a leading `/' anchors without naming a
-directory of its own).  A trailing slash restricts the match to
-directories (and thus everything below them).  Directories must be
-matched with a trailing slash appended."
+(defun projectile--ignore-pattern-parts (pattern)
+  "Translate an ignore/ensure PATTERN into a cons (ANYWHERE . REGEXP).
+REGEXP matches from the start of a path segment: of any segment when
+ANYWHERE is non-nil, of the first one only otherwise.
+
+The rules are those of gitignore: a pattern without a slash matches the
+file name or any directory segment anywhere in the tree, while a pattern
+containing a slash is anchored at the project root (a leading `/'
+anchors without naming a directory of its own).  A trailing slash
+restricts the match to directories (and thus everything below them)."
   (let* ((dir-only (string-suffix-p "/" pattern))
          (pattern (string-remove-suffix "/" pattern))
          (floating (string-prefix-p "**/" pattern))
@@ -3448,19 +3449,38 @@ matched with a trailing slash appended."
          (rooted (string-prefix-p "/" pattern))
          (pattern (if rooted (substring pattern 1) pattern))
          (anchored (or rooted (string-search "/" pattern))))
-    (concat (cond (floating "\\`\\(?:.*/\\)?")
-                  (anchored "\\`")
-                  (t "\\(?:\\`\\|/\\)"))
-            (projectile--glob-to-regexp pattern)
-            (if dir-only "/" "\\(?:/\\|\\'\\)"))))
+    (cons (not (or floating anchored))
+          (concat (when floating "\\(?:.*/\\)?")
+                  (projectile--glob-to-regexp pattern)
+                  (if dir-only "/" "\\(?:/\\|\\'\\)")))))
 
 (defun projectile--compile-ignore-patterns (patterns)
   "Compile the gitignore-style PATTERNS into a single regexp.
 Return nil when PATTERNS is empty.  The regexp matches a
 root-relative path when any of PATTERNS does; pass directory paths
-with a trailing slash so directory-only patterns can match them."
+with a trailing slash so directory-only patterns can match them.
+See `projectile--ignore-pattern-parts' for the matching rules.
+
+The patterns share their anchor instead of each carrying its own.  The
+regexp is tried at every position of every path, and with an anchor per
+pattern each of those tries went through all the patterns before
+failing; now it fails on the first character unless a path segment
+starts there.  With the default ignore lists that is several times
+faster, which shows on a project of tens of thousands of files."
   (when patterns
-    (mapconcat #'projectile--ignore-pattern-to-regexp patterns "\\|")))
+    (let (anywhere rooted)
+      (dolist (pattern patterns)
+        (pcase-let ((`(,any . ,regexp) (projectile--ignore-pattern-parts pattern)))
+          (if any (push regexp anywhere) (push regexp rooted))))
+      (string-join
+       (delq nil
+             (list (when anywhere
+                     (concat "\\(?:\\`\\|/\\)\\(?:"
+                             (string-join (nreverse anywhere) "\\|") "\\)"))
+                   (when rooted
+                     (concat "\\`\\(?:"
+                             (string-join (nreverse rooted) "\\|") "\\)"))))
+       "\\|"))))
 
 (defun projectile-index-directory (directory patterns progress-reporter)
   "Index DIRECTORY taking into account PATTERNS.
@@ -4970,7 +4990,7 @@ to an external tool.
 
 ROOT defaults to the current project's root and only matters for the
 dirconfig entries; outside a project the global patterns are returned on
-their own.  See `projectile--ignore-pattern-to-regexp' for the matching
+their own.  See `projectile--ignore-pattern-parts' for the matching
 rules."
   (append
    (mapcar (lambda (name) (concat (directory-file-name name) "/"))

@@ -708,7 +708,27 @@
     (let ((re (projectile--compile-ignore-patterns '("*.o" "vendor/"))))
       (expect (string-match-p re "x/y.o") :to-be-truthy)
       (expect (string-match-p re "vendor/z.js") :to-be-truthy)
-      (expect (string-match-p re "src/main.c") :not :to-be-truthy))))
+      (expect (string-match-p re "src/main.c") :not :to-be-truthy)))
+  (it "keeps rooted patterns at the root when mixed with the others"
+    (let ((re (projectile--compile-ignore-patterns
+               '("*.o" "/build" "vendor/" "src/gen" "**/tmp/"))))
+      (expect (string-match-p re "build/x.c") :to-be-truthy)
+      (expect (string-match-p re "a/build/x.c") :not :to-be-truthy)
+      (expect (string-match-p re "src/gen/x.c") :to-be-truthy)
+      (expect (string-match-p re "a/src/gen/x.c") :not :to-be-truthy)
+      (expect (string-match-p re "a/vendor/x.c") :to-be-truthy)
+      (expect (string-match-p re "a/b/tmp/x.c") :to-be-truthy)
+      (expect (string-match-p re "tmp/x.c") :to-be-truthy)
+      (expect (string-match-p re "a/b.o") :to-be-truthy)))
+  (it "anchors the patterns once, not once per pattern"
+    ;; The regexp is tried at every position of every path.  A shared
+    ;; anchor lets a try fail on its first character; an anchor per
+    ;; pattern made each one walk the whole list first.
+    (let ((re (projectile--compile-ignore-patterns
+               '("a" "b" "c" "/d" "e/f" "**/g"))))
+      (expect (seq-count (lambda (start) (string-prefix-p "\\`" (substring re start)))
+                         (number-sequence 0 (1- (length re))))
+              :to-equal 2))))
 
 (describe "projectile-get-ext-ignored-command"
   (it "knows the VCSes that can list their own ignored files"
