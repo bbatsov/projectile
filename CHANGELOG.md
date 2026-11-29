@@ -91,6 +91,7 @@
 - [#2161](https://github.com/bbatsov/projectile/pull/2161): Customizing `projectile-mode-line-prefix` now reaches buffers whose lighter is never recomputed - every buffer when `projectile-dynamic-mode-line` is off, which is the case its docstring describes, and remote ones always. The prefix used to be frozen at whatever it was when Projectile loaded.
 - [#2157](https://github.com/bbatsov/projectile/pull/2157): `projectile-use-comint-mode` now covers the named tasks run by `projectile-run-task`, which were always given a read-only compilation buffer however it was set - so a task that needs to ask for a sudo password had nowhere to type one ([#2156](https://github.com/bbatsov/projectile/issues/2156)). Name `task` in the list, or set the option to `t`.
 - [#2212](https://github.com/bbatsov/projectile/pull/2212): The prompts for a task, a file kind, a related file kind and a CMake preset advertised their candidates as project files, so marginalia annotated them and embark acted on them as if they were files.
+- [#2214](https://github.com/bbatsov/projectile/pull/2214): File names with non-ASCII characters no longer show up as octal escapes (`\321\202.txt`) in the prompts and the cache when the coding system of a process is left for Emacs to detect, as it is by default on Windows ([#1743](https://github.com/bbatsov/projectile/issues/1743)).
 
 ## 3.4.0 (2026-08-10)
 

@@ -1396,4 +1396,42 @@
                (projectile-alien-honors-ignores nil))
           (expect (projectile-project-files root) :to-contain "docs/a.text")))))))
 
+;; The bytes of a listing as Emacs inserts them when it takes the output
+;; for binary data: one raw-byte character per byte.
+(defun projectile-test--undecoded (string coding)
+  (string-to-multibyte (encode-coding-string string coding)))
+
+(describe "projectile--ext-command-output-files"
+  (it "decodes names that reached the buffer as raw bytes"
+    (with-temp-buffer
+      (insert (projectile-test--undecoded "тест.txt\0src/Ŵé.md\0plain.c\0" 'utf-8))
+      (expect (projectile--ext-command-output-files)
+              :to-equal '("тест.txt" "src/Ŵé.md" "plain.c"))))
+  (it "leaves names that were decoded on the way in alone"
+    (with-temp-buffer
+      (insert "тест.txt\0./plain.c\0")
+      (expect (projectile--ext-command-output-files)
+              :to-equal '("тест.txt" "plain.c"))))
+  (it "falls back to detection for bytes that are not UTF-8"
+    (with-temp-buffer
+      (insert (projectile-test--undecoded "caf\351.c\0b.c\0" 'iso-8859-1))
+      (let ((files (projectile--ext-command-output-files)))
+        (expect (length files) :to-equal 2)
+        (expect (cadr files) :to-equal "b.c")
+        ;; Whatever the locale makes of the byte, it is text again, and
+        ;; plain text at that.
+        (expect (string-match-p "[\x3fff80-\x3fffff]" (car files)) :to-be nil)
+        (expect (text-properties-at 0 (car files)) :to-be nil))))
+  (it "decodes what a listing command prints when the coding system is undecided"
+    (assume (executable-find "git") "git is not installed")
+    (projectile-test-with-sandbox
+     (projectile-test-with-files ("project/тест.txt" "project/plain.c")
+       (let ((default-directory (expand-file-name "project/"))
+             (default-process-coding-system '(undecided-dos . undecided-dos)))
+         (call-process "git" nil nil nil "init" "-q")
+         (expect (sort (projectile-files-via-ext-command
+                        default-directory "git ls-files -zco --exclude-standard")
+                       #'string<)
+                 :to-equal '("plain.c" "тест.txt")))))))
+
 ;;; projectile-indexing-test.el ends here

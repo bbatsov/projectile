@@ -4055,12 +4055,39 @@ tidy."
    ""
    command t t))
 
+(defun projectile--decode-ext-command-output (output)
+  "Return OUTPUT with its file names decoded, if Emacs left them undecoded.
+
+The indexing commands separate file names with NUL.  When the coding
+system of a process is left for Emacs to detect, which is the default on
+Windows, the NULs make it take the output for binary data and insert the
+bytes as they are.  Every name with a non-ASCII character then shows up
+as octal escapes (\"\\321\\202.txt\"), in the prompts and in the cache.
+
+Such output is decoded here instead: as UTF-8, which is what git, fd and
+rg write whatever the locale, and failing that as whatever Emacs detects
+once the NULs are not held against it.  Output that was decoded on the
+way in is returned as is."
+  (let ((bytes (ignore-errors (string-to-unibyte output))))
+    (if (not (and bytes (string-match-p "[^[:ascii:]]" bytes)))
+        output
+      (let ((decoded (decode-coding-string bytes 'utf-8)))
+        ;; Bytes that are not valid UTF-8 survive that as raw bytes.
+        (if (string-match-p "[\x3fff80-\x3fffff]" decoded)
+            (let ((inhibit-null-byte-detection t))
+              ;; Detection tags the text with the charset it settled on,
+              ;; which has no business in a file name.
+              (substring-no-properties
+               (decode-coding-string bytes 'undecided)))
+          decoded)))))
+
 (defun projectile--ext-command-output-files ()
   "Parse an indexing command's stdout in the current buffer into a file list.
 Splits the output on NUL, drops empty records, and strips a leading
 \"./\" from each path.  Shared by `projectile-files-via-ext-command' and
 its asynchronous counterpart so both produce identical results."
-  (let ((shell-output (buffer-substring (point-min) (point-max))))
+  (let ((shell-output (projectile--decode-ext-command-output
+                       (buffer-substring (point-min) (point-max)))))
     (mapcar (lambda (f)
               (string-remove-prefix "./" f))
             (split-string (string-trim shell-output) "\0" t))))
