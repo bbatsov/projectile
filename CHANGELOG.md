@@ -6,6 +6,8 @@
 
 ## master (unreleased)
 
+## 3.5.0 (2026-11-29)
+
 ### New features
 
 - [#2208](https://github.com/bbatsov/projectile/pull/2208): The search prompts are smarter about what you might be looking for, while staying plain text prompts.
