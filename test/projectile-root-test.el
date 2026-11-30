@@ -472,13 +472,30 @@
         (cl-letf (((symbol-function 'tramp-archive-file-name-p)
                    (lambda (d) (string-prefix-p archive d)))
                   ((symbol-function 'tramp-archive-file-name-archive)
-                   (lambda (_d) archive)))
+                   (lambda (_d) archive))
+                  ;; `features' is deliberately not special, so a plain
+                  ;; binding wouldn't reach `featurep'.
+                  ((symbol-value 'features) (cons 'tramp-archive features)))
           (projectile-project-root inside)
           ;; The root function should have been handed the archive's enclosing
           ;; directory, not a path inside the archive.
           (expect projectile-test--root-fn-arg
                   :to-equal
-                  (file-truename (expand-file-name "hostproj/")))))))))
+                  (file-truename (expand-file-name "hostproj/"))))))))
+
+  (it "ignores a stale tramp-archive autoload when the library is gone"
+    ;; Emacs dropped tramp-archive.el, but an autoload for it can outlive the
+    ;; file, and calling that signals `file-missing' (#2203).
+    (projectile-test-with-sandbox
+     (projectile-test-with-files
+      ("hostproj/.git/")
+      (let ((dir (file-name-as-directory (expand-file-name "hostproj")))
+            (projectile-project-root-cache (make-hash-table :test 'equal)))
+        (cl-letf (((symbol-function 'tramp-archive-file-name-p)
+                   '(autoload "projectile-test-no-such-library"))
+                  ((symbol-value 'features) (remq 'tramp-archive features)))
+          (expect (projectile-project-root dir)
+                  :to-equal (file-truename dir))))))))
 
 (describe "projectile-ensure-project"
   (it "returns DIR unchanged when non-nil"
