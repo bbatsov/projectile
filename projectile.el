@@ -3207,7 +3207,11 @@ Special cases:
       (when-let* ((dir (or dir default-directory)))
     ;; Back out of any archives, the project will live on the outside and
     ;; searching them is slow.
-    (when (and (fboundp 'tramp-archive-file-name-p)
+    ;; Check the feature rather than `fboundp': a stale autoload for a
+    ;; `tramp-archive' that Emacs no longer ships is still fbound and fails
+    ;; when called (#2203).  Tramp loads the library itself before anything
+    ;; can be visited in an archive.
+    (when (and (featurep 'tramp-archive)
                (tramp-archive-file-name-p dir))
       (setq dir (file-name-directory (tramp-archive-file-name-archive dir))))
     ;; The cached value is 'none when no project root was found (so we don't
