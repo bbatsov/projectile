@@ -20,8 +20,8 @@
 ;;; Commentary:
 
 ;; Function-level coverage for the test suite, with no external dependency.
-;; Every `defun' in projectile.el is advised to record that it ran, the suite
-;; is run, and whatever was never called is reported.
+;; Every `defun' in Projectile's source files is advised to record that it
+;; ran, the suite is run, and whatever was never called is reported.
 ;;
 ;; Usage, from the repository root:
 ;;
@@ -46,12 +46,14 @@
 
 ;;; Code:
 
-(defvar projectile-coverage-source
-  (expand-file-name "projectile.el"
-                    (file-name-directory
-                     (directory-file-name
-                      (file-name-directory (or load-file-name buffer-file-name)))))
-  "The file whose `defun's are watched.")
+(defvar projectile-coverage-sources
+  (let ((root (file-name-directory
+               (directory-file-name
+                (file-name-directory (or load-file-name buffer-file-name))))))
+    (mapcar (lambda (file) (expand-file-name file root))
+            '("projectile.el" "projectile-search.el" "projectile-tasks.el"
+              "projectile-session.el")))
+  "The files whose `defun's are watched.")
 
 (defvar projectile-coverage-output
   (expand-file-name "function-coverage.txt"
@@ -65,14 +67,14 @@
   "Every function being watched, in definition order.")
 
 (defun projectile-coverage--instrument (&rest _)
-  "Advise every `defun' of `projectile-coverage-source' to record that it ran.
+  "Advise every `defun' of `projectile-coverage-sources' to record that it ran.
 Idempotent, so it can be attached to something that runs more than once."
   (unless projectile-coverage--watched
-    (with-temp-buffer
-      (insert-file-contents projectile-coverage-source)
-      (goto-char (point-min))
-      (while (re-search-forward "^(defun \\([^ ()\n]+\\)" nil t)
-        (push (intern (match-string 1)) projectile-coverage--watched)))
+    (dolist (source projectile-coverage-sources)
+      (with-temp-buffer
+        (insert-file-contents source)
+        (while (re-search-forward "^(defun \\([^ ()\n]+\\)" nil t)
+          (push (intern (match-string 1)) projectile-coverage--watched))))
     (setq projectile-coverage--watched (nreverse projectile-coverage--watched))
     (dolist (fn projectile-coverage--watched)
       ;; A macro or special form cannot be advised, and neither can a name
