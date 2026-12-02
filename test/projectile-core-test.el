@@ -987,7 +987,7 @@
 
   (it "covers projectile-run-test-at-point"
     (with-temp-buffer
-      (insert-file-contents (locate-library "projectile.el" t))
+      (insert-file-contents (locate-library "projectile-tasks.el" t))
       (expect (re-search-forward
                "^;;;###autoload\n(defun projectile-run-test-at-point " nil t)
               :to-be-truthy))))
