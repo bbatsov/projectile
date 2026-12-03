@@ -6,6 +6,10 @@
 
 ## master (unreleased)
 
+### Changes
+
+- [#2217](https://github.com/bbatsov/projectile/pull/2217): Projectile's search and replace, lifecycle commands and tasks, and sessions now live in `projectile-search.el`, `projectile-tasks.el` and `projectile-session.el`. `(require 'projectile)` still loads all of it, but a lone copy of `projectile.el` no longer works on its own.
+
 ### Bugs fixed
 
 - [#2203](https://github.com/bbatsov/projectile/issues/2203): Fix `projectile-project-root` signaling `file-missing` on Emacs builds that no longer ship `tramp-archive.el` but still carry an autoload for it.
