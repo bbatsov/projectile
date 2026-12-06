@@ -18572,11 +18572,13 @@ search/replace case-sensitive, `--word' makes it match whole words,
 (file/buffer/project commands)."
   (interactive)
   ;; Loading `transient' is deferred until the menu is first used.  Loading
-  ;; it defines the real menu (see the `with-eval-after-load' below); the
-  ;; stub's marker property still being there means that didn't happen.
-  (require 'transient)
-  (when (eq (get 'projectile-dispatch 'transient--prefix) t)
-    (projectile--dispatch-define))
+  ;; it defines the real menu (see the `with-eval-after-load' below).  Capture
+  ;; the stub marker before loading because `transient' replaces the property
+  ;; with its prefix data while it is being loaded.
+  (let ((stub-p (eq (get 'projectile-dispatch 'transient--prefix) t)))
+    (require 'transient)
+    (when stub-p
+      (projectile--dispatch-define)))
   (call-interactively 'projectile-dispatch))
 
 ;; Mark the stub as a transient prefix so `projectile--transient-command-p'
