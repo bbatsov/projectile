@@ -11492,8 +11492,11 @@ The wording adapts to what's installed: wgrep, Emacs 31's
               (cond
                ((fboundp 'wgrep-change-to-wgrep-mode)
                 "exported to grep buffer; press C-c C-p to edit with wgrep, then C-c C-c to write back")
-               ((fboundp 'grep-edit-mode)
-                "exported to grep buffer; run M-x grep-edit-mode to edit, then C-c C-c to write back")
+               ;; `grep-edit-mode' refuses to be turned on directly; Emacs 31
+               ;; enters it through this command instead
+               ((fboundp 'grep-change-to-grep-edit-mode)
+                (substitute-command-keys
+                 "exported to grep buffer; press \\<grep-mode-map>\\[grep-change-to-grep-edit-mode] to edit with grep-edit, then \\<grep-edit-mode-map>\\[grep-edit-save-changes] to finish"))
                (t
                 "exported to a read-only grep buffer for navigation; install wgrep from MELPA to edit and write back")))))
     (message "%s" msg)
@@ -11508,8 +11511,9 @@ hits in a `*projectile-grep*' buffer whose `default-directory' is
 the project root, so the relative paths resolve.  The buffer is a real
 `grep-mode' buffer navigable with `next-error' and RET, so wgrep
 (`wgrep-change-to-wgrep-mode', bound to \\`C-c C-p') or Emacs 31's
-`grep-edit-mode' can turn it editable and write your edits back to the
-files.  This is the bridge for people who prefer the grep/wgrep workflow;
+grep-edit (`grep-change-to-grep-edit-mode', bound to \\`e') can turn it
+editable and carry your edits over to the files.  This is the bridge
+for people who prefer the grep/wgrep workflow;
 Projectile's own apply command
 (\\<projectile-replace-mode-map>\\[projectile-replace--apply]) is the no-dependency path and needs no external package."
   (interactive)
@@ -11540,6 +11544,12 @@ Projectile's own apply command
       (grep-mode)
       ;; keep the root as default-directory so the relative hits resolve
       (setq default-directory root)
+      ;; Work around Emacs 31's grep-edit: `grep-edit--prepare-buffer' only
+      ;; makes hits editable that already carry their `compilation-message',
+      ;; and a grep buffer filled without a process gets those only as it is
+      ;; displayed.  Parse every hit now, or only the first screen is editable.
+      (when (fboundp 'grep-change-to-grep-edit-mode)
+        (font-lock-ensure))
       ;; let wgrep hook up its keys if the user has it; strictly optional
       (when (fboundp 'wgrep-setup) (wgrep-setup))
       (goto-char (point-min)))
