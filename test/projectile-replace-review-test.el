@@ -695,6 +695,28 @@ REGEXP-P selects `projectile-replace-regexp-review'."
                       :to-match "\\`a\\.txt:1:"))
           (kill-buffer gbuf)))))
 
+  (it "lets Emacs 31's grep-edit change any exported hit"
+    (require 'grep)
+    (assume (fboundp 'grep-change-to-grep-edit-mode)
+            "grep-edit needs Emacs 31")
+    (projectile-test-with-project
+        (("a.txt" . "foo one\n")
+         ("z.txt" . "last foo\n"))
+      (projectile-test-use-plain-grep)
+      (let* ((buf (projectile-replace-review-test--run "foo" "bar"))
+             (gbuf (projectile-replace-review-test--export buf)))
+        (unwind-protect
+            (with-current-buffer gbuf
+              ;; nothing is displayed in batch, so the last hit is editable
+              ;; only if the export parsed every hit up front
+              (grep-change-to-grep-edit-mode)
+              (goto-char (point-max))
+              (re-search-backward "last foo")
+              (replace-match "last quux")
+              (with-current-buffer (find-buffer-visiting (expand-file-name "z.txt"))
+                (expect (buffer-string) :to-equal "last quux\n")))
+          (kill-buffer gbuf)))))
+
   (it "exports only the filtered (shown) matches, not the removed ones"
     (projectile-test-with-project
         (("keep.txt" . "keep foo\n")
@@ -762,14 +784,17 @@ REGEXP-P selects `projectile-replace-regexp-review'."
     (cl-letf (((symbol-function 'wgrep-change-to-wgrep-mode) #'ignore))
       (expect (projectile-replace--export-guidance) :to-match "C-c C-p")))
 
-  (it "points at grep-edit-mode when only that is available"
-    (cl-letf (((symbol-function 'wgrep-change-to-wgrep-mode) nil)
-              ((symbol-function 'grep-edit-mode) #'ignore))
-      (expect (projectile-replace--export-guidance) :to-match "grep-edit-mode")))
+  (it "points at grep-edit's key when only that is available"
+    (require 'grep)
+    (assume (fboundp 'grep-change-to-grep-edit-mode)
+            "grep-edit needs Emacs 31")
+    (cl-letf (((symbol-function 'wgrep-change-to-wgrep-mode) nil))
+      (expect (projectile-replace--export-guidance)
+              :to-match "press e to edit with grep-edit, then C-c C-c")))
 
   (it "falls back to a read-only note pointing at MELPA otherwise"
     (cl-letf (((symbol-function 'wgrep-change-to-wgrep-mode) nil)
-              ((symbol-function 'grep-edit-mode) nil))
+              ((symbol-function 'grep-change-to-grep-edit-mode) nil))
       (let ((msg (projectile-replace--export-guidance)))
         (expect msg :to-match "read-only")
         (expect msg :to-match "MELPA")))))

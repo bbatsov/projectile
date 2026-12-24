@@ -8,6 +8,7 @@
 
 ### Bugs fixed
 
+- [#2220](https://github.com/bbatsov/projectile/pull/2220): Fix exporting search and replace results for Emacs 31's `grep-edit-mode`: the message now says to press `e` instead of suggesting `M-x grep-edit-mode`, which errors, and every exported hit can be edited, not only the ones on the first screen.
 - [#2203](https://github.com/bbatsov/projectile/issues/2203): Fix `projectile-project-root` signaling `file-missing` on Emacs builds that no longer ship `tramp-archive.el` but still carry an autoload for it.
 
 ## 3.5.0 (2026-11-29)

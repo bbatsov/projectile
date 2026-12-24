@@ -355,9 +355,9 @@ same set kbd:[!] would act on) to a `+*projectile-grep*+` buffer in `grep-mode`,
 with standard `RELPATH:LINE:CONTEXT` lines navigable with `next-error` and
 kbd:[RET]. This is the bridge to https://github.com/mhayashi1120/Emacs-wgrep[wgrep]
 (kbd:[C-c C-p] to make it editable, then kbd:[C-c C-c] to write back) or
-Emacs 31's `grep-edit-mode`. wgrep is an optional integration, not a
-dependency; after exporting, Projectile tells you which workflow is
-available based on what you have installed.
+Emacs 31's `grep-edit-mode` (kbd:[e] in the grep buffer). wgrep is an
+optional integration, not a dependency; after exporting, Projectile tells
+you which workflow is available based on what you have installed.
 
 ==== Undoing an applied replace
 
