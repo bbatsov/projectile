@@ -8,6 +8,7 @@
 
 ### Bugs fixed
 
+- [#2223](https://github.com/bbatsov/projectile/pull/2223): Fix a `+.` keep entry in `.projectile` leaving the project empty when the indexing command is a pipeline, which can't take the kept directories as arguments.
 - [#2203](https://github.com/bbatsov/projectile/issues/2203): Fix `projectile-project-root` signaling `file-missing` on Emacs builds that no longer ship `tramp-archive.el` but still carry an autoload for it.
 
 ## 3.5.0 (2026-11-29)
