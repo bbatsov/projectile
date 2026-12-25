@@ -502,6 +502,79 @@ that stores into it as the async callback."
             (concat "git ls-files -zco -- "
                     (shell-quote-argument ":(exclude,glob)**/node_modules/**"))))
 
+  (it "has no post-process when Projectile lists every name the command prints"
+    (spy-on 'projectile-project-vcs :and-return-value 'git)
+    (spy-on 'projectile-get-ext-command :and-return-value "git ls-files -zco")
+    (spy-on 'projectile-get-project-directories :and-return-value '("/proj/"))
+    (let ((projectile-indexing-method 'alien)
+          (projectile-alien-honors-ignores nil))
+      (expect (plist-get (projectile-project-files-producer "/proj/") :post-process)
+              :to-be nil)))
+
+  (it "post-processes to the kept directories and the ignore rules under hybrid"
+    (projectile-test-with-project ((".projectile" . "+src\n+/lib\n-src/gen/\n"))
+      (let ((projectile-indexing-method 'hybrid))
+        (expect (funcall (plist-get (projectile-project-files-producer default-directory)
+                                    :post-process)
+                         '("src/a.el" "src/gen/b.el" "lib/c.el" "test/d.el" "srcx/e.el"))
+                :to-equal '("src/a.el" "lib/c.el")))))
+
+  (it "leaves the ignore rules to an alien command that carries them"
+    (projectile-test-with-project ((".projectile" . "-gen/\n"))
+      (let ((projectile-indexing-method 'alien)
+            (projectile-alien-honors-ignores t))
+        (spy-on 'projectile--alien-command-excludes-p :and-return-value t)
+        (expect (plist-get (projectile-project-files-producer default-directory)
+                           :post-process)
+                :to-be nil)
+        (spy-on 'projectile--alien-command-excludes-p :and-return-value nil)
+        (expect (funcall (plist-get (projectile-project-files-producer default-directory)
+                                    :post-process)
+                         '("a.el" "gen/b.el"))
+                :to-equal '("a.el")))))
+
+  (it "drops the names the global ignore regexps match under native indexing only"
+    (projectile-test-with-project ()
+      (let ((projectile-globally-ignored-file-regexps '("\\.log\\'")))
+        (let ((projectile-indexing-method 'native))
+          (expect (funcall (plist-get (projectile-project-files-producer default-directory)
+                                      :post-process)
+                           '("a.el" "b.log"))
+                  :to-equal '("a.el")))
+        (let ((projectile-indexing-method 'hybrid))
+          (expect (funcall (plist-get (projectile-project-files-producer default-directory)
+                                      :post-process)
+                           '("a.el" "b.log"))
+                  :to-equal '("a.el" "b.log"))))))
+
+  (it "drops what the native walker never reaches inside an ignored directory"
+    (projectile-test-with-project ((".projectile" . "-build/\n!build/keep.el\n"))
+      (let ((projectile-globally-ignored-file-regexps '("/tmp\\'")))
+        (let ((projectile-indexing-method 'native))
+          (expect (funcall (plist-get (projectile-project-files-producer default-directory)
+                                      :post-process)
+                           '("a.el" "build/keep.el" "build/x.o" "tmp/y.el" "tmpx/z.el"))
+                  :to-equal '("a.el" "tmpx/z.el")))
+        ;; Hybrid filters the listing name by name, so the ensure entry wins.
+        (let ((projectile-indexing-method 'hybrid))
+          (expect (funcall (plist-get (projectile-project-files-producer default-directory)
+                                      :post-process)
+                           '("a.el" "build/keep.el" "build/x.o"))
+                  :to-equal '("a.el" "build/keep.el"))))))
+
+  (it "reads the project's settings when the producer is made"
+    ;; A streaming finder calls it from a process filter, in whatever
+    ;; buffer is current, where the project's dir-locals don't apply.
+    (projectile-test-with-project ()
+      (let ((projectile-indexing-method 'hybrid)
+            post-process)
+        (with-temp-buffer
+          (setq-local projectile-globally-ignored-directories '("custom"))
+          (setq post-process (plist-get (projectile-project-files-producer
+                                         (projectile-test-project-root))
+                                        :post-process)))
+        (expect (funcall post-process '("a.el" "custom/b.el")) :to-equal '("a.el")))))
+
   (it "defaults to the current project when no root is given"
     (spy-on 'projectile-acquire-root :and-return-value "/current/")
     (spy-on 'projectile-project-vcs :and-return-value 'git)

@@ -4523,16 +4523,29 @@ run Projectile's own indexing command itself:
               nil when external-command indexing is disabled.  Carries
               Projectile's ignore rules as exclusion arguments when the
               tool understands them (see `projectile-alien-honors-ignores');
-              for the tools that don't, the caller has to apply
-              `projectile-remove-ignored' to the output itself
+              :post-process applies them when it doesn't
   :separator  the string that separates records in the command's output
+  :post-process
+              nil when Projectile lists every name the command prints,
+              otherwise a function that takes a list of those names
+              (relative to the root, a leading \"./\" removed) and
+              returns the ones Projectile lists.  It drops the names outside the
+              dirconfig's `+' kept directories, the ones the ignore rules
+              exclude when :command could not carry them, and under
+              native indexing the ones matched by
+              `projectile-globally-ignored-file-regexps'.  It reads the
+              project's settings when the producer is made, so it can be
+              called from a process filter in any buffer, and on each
+              chunk of a streamed listing.
 
 The command's output is exactly what `projectile-files-via-ext-command'
 parses.  Note that for git projects Projectile additionally folds in
 submodule files and drops deleted-but-unstaged ones (see
 `projectile-dir-files-alien'); a finder that wants byte-for-byte the same
 set as `projectile-find-file' should drive `projectile-dir-files-alien-async'
-rather than running :command directly.
+rather than running :command directly.  Hybrid indexing also adds back
+the files the VCS ignores but the project unignores, which no filter over
+the command's output can do.
 
 PROJECT-ROOT defaults to the current project."
   (let* ((root (or project-root (projectile-acquire-root)))
@@ -4540,7 +4553,66 @@ PROJECT-ROOT defaults to the current project."
     (list :directory root
           :vcs vcs
           :command (projectile--alien-ext-command vcs root)
-          :separator "\0")))
+          :separator "\0"
+          :post-process (projectile--listing-post-process root vcs))))
+
+(defun projectile--listing-post-process (root vcs)
+  "Return the :post-process function of ROOT's files producer, or nil.
+VCS is ROOT's version-control system.  See
+`projectile-project-files-producer' for what the function does; this
+reads everything it needs up front, mirroring `projectile-project-files'
+for the indexing method in effect."
+  (let* ((dirs (projectile-get-project-directories root))
+         (subdirs (unless (equal dirs (list root))
+                    (mapcar (lambda (dir) (file-relative-name dir root)) dirs)))
+         ;; Alien applies the ignore rules only when the command can't
+         ;; carry them (see `projectile--alien-apply-ignores'); hybrid and
+         ;; native always do, and their command never carries them.
+         (patterns (and (or (not (eq projectile-indexing-method 'alien))
+                            (and projectile-alien-honors-ignores
+                                 (not (projectile--alien-command-excludes-p
+                                       vcs (projectile-get-ext-command vcs root) root))))
+                        (projectile-filtering-patterns root)))
+         (ignore-re (and patterns (projectile--compile-ignore-patterns (car patterns))))
+         (ensure-re (and ignore-re (projectile--compile-ignore-patterns (cdr patterns))))
+         (ignored-p (and ignore-re
+                         (lambda (name)
+                           (and (string-match-p ignore-re name)
+                                (not (and ensure-re (string-match-p ensure-re name)))))))
+         (native (eq projectile-indexing-method 'native))
+         (regexps (and native projectile-globally-ignored-file-regexps))
+         ;; The absolute names the regexps match are ROOT plus the name.
+         (root-dir (file-name-as-directory (expand-file-name root))))
+    (when (or subdirs ignore-re regexps)
+      (lambda (files)
+        ;; Ignore matching is case-sensitive.
+        (let ((case-fold-search nil))
+          (when subdirs
+            (setq files (projectile--restrict-to-subdirs files subdirs)))
+          (when ignored-p
+            (setq files (seq-remove
+                         (lambda (file)
+                           (or (funcall ignored-p file)
+                               ;; The native walker skips an ignored
+                               ;; directory whole, so an ensure entry can't
+                               ;; rescue a file inside it.
+                               (and native ensure-re
+                                    (seq-some ignored-p
+                                              (projectile--directory-ancestors file)))))
+                         files)))
+          (when regexps
+            (setq files (seq-remove
+                         (lambda (file)
+                           ;; Against the absolute names of the file and of
+                           ;; each directory above it, as the walker does.
+                           (seq-some
+                            (lambda (name)
+                              (let ((path (concat root-dir name)))
+                                (seq-some (lambda (re) (string-match-p re path)) regexps)))
+                            (cons file (mapcar #'directory-file-name
+                                               (projectile--directory-ancestors file)))))
+                         files)))
+          files)))))
 
 (defun projectile-adjust-files (project vcs files)
   "First remove ignored files from FILES, then add back unignored files."

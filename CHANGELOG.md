@@ -6,6 +6,10 @@
 
 ## master (unreleased)
 
+### New features
+
+- [#2223](https://github.com/bbatsov/projectile/pull/2223): Add `:post-process` to `projectile-project-files-producer`, a function that holds a streaming finder's listing to the files Projectile itself lists: the dirconfig's kept directories, the ignore rules the command couldn't carry, and under native indexing the global ignore regexps.
+
 ### Bugs fixed
 
 - [#2223](https://github.com/bbatsov/projectile/pull/2223): Fix a `+.` keep entry in `.projectile` leaving the project empty when the indexing command is a pipeline, which can't take the kept directories as arguments.

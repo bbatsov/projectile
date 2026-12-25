@@ -601,11 +601,18 @@ Projectile's own indexing command yourself:
 ;; => (:directory "/path/to/project/"
 ;;     :vcs git
 ;;     :command "git ls-files -zco --exclude-standard"
-;;     :separator "\0")
+;;     :separator "\0"
+;;     :post-process nil)
 ----
 
-Run `:command` in `:directory` and split its output on `:separator`. A
-minimal (non-streaming) example built on the public asynchronous runner:
+Run `:command` in `:directory` and split its output on `:separator`. When
+`:post-process` is non-nil, pass the file names through it (relative to
+`:directory`, with any leading `./` removed): it drops the
+ones Projectile wouldn't list, such as files outside the dirconfig's `+`
+kept directories, or the ignored ones when the command couldn't exclude them
+itself. It takes any batch of names, so a streaming finder can call it on
+each chunk of output. A minimal (non-streaming) example built on the public
+asynchronous runner:
 
 [source,elisp]
 ----
@@ -613,10 +620,13 @@ minimal (non-streaming) example built on the public asynchronous runner:
   "Pick a file from the current project, indexing without blocking."
   (interactive)
   (let* ((producer (projectile-project-files-producer))
+         (post-process (plist-get producer :post-process))
          (default-directory (plist-get producer :directory)))
     (projectile-files-via-ext-command-async
      default-directory (plist-get producer :command)
      (lambda (files _err)
+       (when post-process
+         (setq files (funcall post-process files)))
        (find-file (expand-file-name (completing-read "File: " files)
                                     default-directory))))))
 ----
@@ -644,8 +654,9 @@ in `projectile-consult.el`. It's an optional module with a soft dependency on
 indexing command and streams the candidates into Consult as they arrive, so
 there's no wait for the whole project to be indexed before you can start
 typing. Because it goes through `projectile-project-files-producer`, it stays
-VCS-aware and honours the project's indexing configuration. The module needs
-Consult 2.0+, which in turn requires Emacs 29.1+.
+VCS-aware and honours the project's indexing configuration, ignore rules and
+kept directories included. The module needs Consult 2.0+, which in turn
+requires Emacs 29.1+.
 
 === File exists cache
 
