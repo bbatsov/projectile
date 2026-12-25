@@ -375,6 +375,13 @@ NOTE: This replaces the older `projectile-per-project-compilation-buffer` and
 `projectile-per-command-compilation-buffer`, which are obsolete but still
 honored.
 
+To return to the output of a build without interrupting it, set
+`projectile-raise-compilation-buffer` to `t`. Repeating a lifecycle command
+selects its existing buffer for the same project, build directory and phase.
+This also works after the process exits. Use kbd:[g] in a compilation buffer
+to rebuild, or call the command with kbd:[C-u] to edit the command first.
+With the default value of `nil`, each invocation starts a new run as usual.
+
 == Limit the number of project file buffers
 
 Projectile can be configured to keep a maximum number of file buffers of a project

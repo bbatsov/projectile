@@ -602,6 +602,57 @@
       (projectile-compile-project nil)
       (expect (hash-table-count projectile-compilation-cmd-map) :to-equal 0))))
 
+(describe "projectile-raise-compilation-buffer"
+  (before-each
+    (spy-on 'projectile-acquire-root :and-return-value "/proj/")
+    (spy-on 'projectile-compilation-dir :and-return-value "/proj/")
+    (spy-on 'projectile--cache-project-commands-p :and-return-value nil)
+    (spy-on 'projectile--phase-command-dynamic-p :and-return-value nil)
+    (spy-on 'file-directory-p :and-return-value t)
+    (spy-on 'save-some-buffers)
+    (spy-on 'pop-to-buffer))
+
+  (it "raises the last build without resolving or prompting for another command"
+    (with-temp-buffer
+      (let ((projectile-raise-compilation-buffer t))
+        (spy-on 'projectile-compilation-command :and-return-value "make")
+        (spy-on 'projectile-maybe-read-command :and-return-value "make -j2")
+        (spy-on 'compile :and-return-value (current-buffer))
+        (projectile-compile-project nil)
+        (expect (projectile-compile-project nil) :to-equal "make -j2")
+        (expect 'pop-to-buffer :to-have-been-called-with (current-buffer))
+        (expect 'compile :to-have-been-called-times 1)
+        (expect 'projectile-compilation-command :to-have-been-called-times 1)
+        (expect 'projectile-maybe-read-command :to-have-been-called-times 1))))
+
+  (it "keeps subproject builds separate and respects the default behavior"
+    (with-temp-buffer
+      (let ((projectile-raise-compilation-buffer t)
+            (projectile-project-compilation-cmd "make")
+            (compilation-read-command nil))
+        (spy-on 'compile :and-return-value (current-buffer))
+        (projectile-compile-project nil)
+        (expect (projectile--raise-compilation "/proj/sub/" 'compile) :to-be nil)
+        (let ((projectile-raise-compilation-buffer nil))
+          (projectile-compile-project nil))
+        (expect 'compile :to-have-been-called-times 2)
+        (expect 'pop-to-buffer :not :to-have-been-called))))
+
+  (it "does not raise a different phase or override a prefix argument"
+    (with-temp-buffer
+      (let ((projectile-raise-compilation-buffer t)
+            (projectile-project-compilation-cmd "make")
+            (projectile-project-test-cmd "make test")
+            (compilation-read-command nil))
+        (spy-on 'compile :and-return-value (current-buffer))
+        (spy-on 'projectile-read-command :and-return-value "make clean")
+        (projectile-compile-project nil)
+        (projectile-compile-project '(4))
+        (projectile-test-project nil)
+        (expect 'projectile-read-command :to-have-been-called-times 1)
+        (expect 'compile :to-have-been-called-times 3)
+        (expect 'pop-to-buffer :not :to-have-been-called)))))
+
 (describe "projectile-compilation-buffer-name"
   ;; #1867: compile, test and run all use compilation-mode, so within a
   ;; project they shared one buffer and each run discarded the last one's
