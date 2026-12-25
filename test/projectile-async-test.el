@@ -199,7 +199,17 @@ that stores into it as the async callback."
   (it "returns nil on Windows when no `sh' is found"
     (let ((system-type 'windows-nt))
       (spy-on 'executable-find :and-return-value nil)
-      (expect (projectile--posix-shell) :to-be nil))))
+      (expect (projectile--posix-shell) :to-be nil)))
+
+  (it "uses the remote host's /bin/sh for a remote directory on Windows"
+    ;; Loaded first: loading it with `system-type' bound to `windows-nt'
+    ;; would call w32-only functions.
+    (require 'tramp)
+    (let ((system-type 'windows-nt)
+          (default-directory "/ssh:example.com:/project/"))
+      (spy-on 'executable-find :and-return-value "C:/Git/usr/bin/sh.exe")
+      (expect (projectile--posix-shell) :to-equal "/bin/sh")
+      (expect 'executable-find :not :to-have-been-called))))
 
 (describe "projectile-dir-files-alien-async"
   (it "assembles main + submodule files and removes deleted ones (git)"

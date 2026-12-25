@@ -8,6 +8,7 @@
 
 ### Bugs fixed
 
+- [#2222](https://github.com/bbatsov/projectile/pull/2222): Fix asynchronous indexing of remote projects on Windows, which ran the local `sh` path found on `exec-path` on the remote host instead of its `/bin/sh`.
 - [#2203](https://github.com/bbatsov/projectile/issues/2203): Fix `projectile-project-root` signaling `file-missing` on Emacs builds that no longer ship `tramp-archive.el` but still carry an autoload for it.
 
 ## 3.5.0 (2026-11-29)
