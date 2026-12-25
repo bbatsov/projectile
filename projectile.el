@@ -4184,8 +4184,10 @@ Windows there is no guaranteed one, so we look for `sh' on the executable
 search path (e.g. the `sh.exe' shipped with Git for Windows or MSYS) and
 return nil when none is found - the caller then falls back to the
 synchronous runner, which drives cmd.exe without any POSIX syntax
-\(see #2116)."
-  (if (memq system-type '(windows-nt ms-dos))
+\(see #2116).  For a remote `default-directory' the shell runs on the
+remote host, so it is `/bin/sh' whatever the local system."
+  (if (and (memq system-type '(windows-nt ms-dos))
+           (not (file-remote-p default-directory)))
       (executable-find "sh")
     "/bin/sh"))
 
