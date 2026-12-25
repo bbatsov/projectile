@@ -1335,7 +1335,12 @@
             :to-equal '("src/a" "tests/b")))
   (it "is a no-op without subdirs"
     (expect (projectile--restrict-to-subdirs '("a" "b") nil)
-            :to-equal '("a" "b"))))
+            :to-equal '("a" "b")))
+  (it "keeps everything when a subdir is the root itself, as with `+.'"
+    (expect (projectile--restrict-to-subdirs '("a" "src/b") '("."))
+            :to-equal '("a" "src/b"))
+    (expect (projectile--restrict-to-subdirs '("a" "src/b") '("src" "./"))
+            :to-equal '("a" "src/b"))))
 
 (describe "alien/hybrid dirconfig parity"
   ;; The acceptance test for pushing the ignore rules into the external

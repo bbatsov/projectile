@@ -62,7 +62,7 @@
 
 (declare-function consult--read "consult")
 (declare-function consult--process-collection "consult")
-(declare-function consult--async-map "consult")
+(declare-function consult--async-transform "consult")
 
 (defvar projectile-consult-find-file-history nil
   "Minibuffer history for `projectile-consult-find-file'.")
@@ -77,6 +77,14 @@ suitable as the return value of a Consult process builder."
   ;; BSD `tr'.
   (list shell-file-name shell-command-switch
         (concat command " | tr '\\000' '\\n'")))
+
+(defun projectile-consult--candidates (paths post-process)
+  "Return the candidates for the batch of PATHS the indexing command printed.
+A leading \"./\" is removed, as Projectile does, and the names are
+passed through POST-PROCESS when non-nil (see the producer's
+:post-process in `projectile-project-files-producer')."
+  (let ((files (mapcar (lambda (path) (string-remove-prefix "./" path)) paths)))
+    (if post-process (funcall post-process files) files)))
 
 (defun projectile-consult--builder (command)
   "Return a Consult process builder that lists the project's files via COMMAND.
@@ -98,7 +106,8 @@ runs instead of blocking until the whole project is indexed."
   (require 'consult)
   (let* ((producer (projectile-project-files-producer))
          (root (plist-get producer :directory))
-         (command (plist-get producer :command)))
+         (command (plist-get producer :command))
+         (post-process (plist-get producer :post-process)))
     (unless command
       (user-error "External-command indexing is disabled for this project"))
     (let* ((default-directory root)
@@ -107,9 +116,10 @@ runs instead of blocking until the whole project is indexed."
              (consult--process-collection (projectile-consult--builder command)
                ;; List immediately, with no input required.
                :min-input 0
-               ;; Match Projectile's own `./'-stripping.
-               :transform (consult--async-map
-                           (lambda (path) (string-remove-prefix "./" path)))
+               ;; Strip `./' and drop what Projectile wouldn't list.
+               :transform (consult--async-transform
+                           (lambda (paths)
+                             (projectile-consult--candidates paths post-process)))
                ;; Route the process through TRAMP for remote projects.
                :file-handler t)
              :prompt (format "Find file in %s: " (projectile-project-name))
