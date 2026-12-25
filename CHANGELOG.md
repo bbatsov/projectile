@@ -8,6 +8,7 @@
 
 ### Bugs fixed
 
+- [#2221](https://github.com/bbatsov/projectile/pull/2221): Make `projectile-find-dir` fast again on Emacs 28 in large projects, where removing the duplicate directories has taken seconds since 3.0.0.
 - [#2203](https://github.com/bbatsov/projectile/issues/2203): Fix `projectile-project-root` signaling `file-missing` on Emacs builds that no longer ship `tramp-archive.el` but still carry an autoload for it.
 
 ## 3.5.0 (2026-11-29)

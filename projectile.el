@@ -5420,10 +5420,13 @@ its caller holds the list, so the project is not listed again.")
 
 (defun projectile-project-dirs (project)
   "Return a list of dirs for PROJECT."
-  (seq-uniq
+  ;; Not `seq-uniq', which is quadratic before Emacs 29 and took seconds
+  ;; on a large project there.  The list is fresh, so the destructive
+  ;; `delete-dups' is fine.
+  (delete-dups
    (delq nil
          (mapcan #'projectile--directory-ancestors
-                    (projectile-project-files project)))))
+                 (projectile-project-files project)))))
 
 (defun projectile--directory-ancestors (path)
   "Return a list of the directory of PATH and all its ancestor directories.
