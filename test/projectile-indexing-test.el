@@ -270,7 +270,21 @@
       (expect dirs :to-contain "src/ComponentB/")
       (expect dirs :to-contain "config/")
       ;; Intermediate directory (only has subdirectories, no direct files)
-      (expect dirs :to-contain "src/"))))
+      (expect dirs :to-contain "src/")))
+
+  (it "lists each directory once, in the order the files first reach it"
+    ;; Past 100 entries, where `delete-dups' switches to a hash table.
+    (let ((files (append (mapcar (lambda (i) (format "b/%d/x.el" i)) (number-sequence 1 60))
+                         (mapcar (lambda (i) (format "a/%d/y.el" i)) (number-sequence 1 60))
+                         (mapcar (lambda (i) (format "b/%d/z.el" i)) (number-sequence 1 60)))))
+      (spy-on 'projectile-project-files :and-return-value files)
+      (expect (projectile-project-dirs "/project/")
+              :to-equal (append '("b/")
+                                (mapcar (lambda (i) (format "b/%d/" i)) (number-sequence 1 60))
+                                '("a/")
+                                (mapcar (lambda (i) (format "a/%d/" i)) (number-sequence 1 60))))
+      ;; The project's own file list is left alone.
+      (expect (length files) :to-be 180))))
 
 (describe "projectile-index-directory"
   (it "skips unreadable directories"
