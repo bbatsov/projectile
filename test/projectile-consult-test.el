@@ -55,6 +55,15 @@
       (expect (nth 2 (funcall builder "anything"))
               :to-equal "git ls-files -z | tr '\\000' '\\n'"))))
 
+(describe "projectile-consult--candidates"
+  (it "strips a leading ./ and applies the producer's post-process"
+    (expect (projectile-consult--candidates '("./a.el" "vendor/b.el" "c.el") nil)
+            :to-equal '("a.el" "vendor/b.el" "c.el"))
+    (expect (projectile-consult--candidates
+             '("./a.el" "vendor/b.el" "c.el")
+             (lambda (files) (seq-remove (lambda (f) (string-prefix-p "vendor/" f)) files)))
+            :to-equal '("a.el" "c.el"))))
+
 (describe "projectile-consult find-file pipeline"
   (it "produces a Consult async pipeline that Consult accepts"
     (assume projectile-consult-available "consult is not available")
@@ -63,7 +72,8 @@
     (expect (functionp
              (consult--process-collection (projectile-consult--builder "echo x")
                :min-input 0
-               :transform (consult--async-map (lambda (p) (string-remove-prefix "./" p)))
+               :transform (consult--async-transform
+                           (lambda (paths) (projectile-consult--candidates paths nil)))
                :file-handler t))
             :to-be-truthy))
 
@@ -86,6 +96,23 @@
           ;; Same set Projectile itself would index, one per line (no NULs).
           (expect files :to-have-same-items-as '("a.el" "src/b.el"))
           (expect output :not :to-match "\0"))))))
+
+  (it "passes the producer's post-process to the candidates Consult gets"
+    (assume projectile-consult-available "consult is not available")
+    (let (transform)
+      (spy-on 'projectile-project-files-producer
+              :and-return-value
+              (list :directory "/proj/" :vcs 'git :command "true" :separator "\0"
+                    :post-process (lambda (files) (remove "vendor/b.el" files))))
+      (spy-on 'projectile-project-name :and-return-value "proj")
+      (spy-on 'consult--async-transform
+              :and-call-fake (lambda (fun) (setq transform fun) #'ignore))
+      (spy-on 'consult--process-collection :and-return-value #'ignore)
+      (spy-on 'consult--read :and-return-value "a.el")
+      (spy-on 'find-file)
+      (projectile-consult-find-file)
+      (expect (funcall transform '("./a.el" "vendor/b.el")) :to-equal '("a.el"))
+      (expect 'find-file :to-have-been-called-with "/proj/a.el")))
 
   (it "errors when external-command indexing is disabled"
     (assume projectile-consult-available "consult is not available")

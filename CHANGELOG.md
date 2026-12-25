@@ -12,6 +12,7 @@
 
 ### Bugs fixed
 
+- [#2223](https://github.com/bbatsov/projectile/pull/2223): Fix `projectile-consult-find-file` listing the files Projectile ignores under hybrid and native indexing, and the ones outside the dirconfig's kept directories.
 - [#2223](https://github.com/bbatsov/projectile/pull/2223): Fix a `+.` keep entry in `.projectile` leaving the project empty when the indexing command is a pipeline, which can't take the kept directories as arguments.
 - [#2222](https://github.com/bbatsov/projectile/pull/2222): Fix asynchronous indexing of remote projects on Windows, which ran the local `sh` path found on `exec-path` on the remote host instead of its `/bin/sh`.
 - [#2221](https://github.com/bbatsov/projectile/pull/2221): Make `projectile-find-dir` fast again on Emacs 28 in large projects, where removing the duplicate directories has taken seconds since 3.0.0.
