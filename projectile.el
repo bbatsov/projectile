@@ -3785,10 +3785,11 @@ system before."
 (defun projectile--restrict-to-subdirs (files subdirs)
   "Keep only the FILES that live under one of SUBDIRS.
 FILES and SUBDIRS are both relative to the project root.  Returns FILES
-unchanged when SUBDIRS is nil."
-  (if (null subdirs)
-      files
-    (let ((normalized (mapcar #'file-name-as-directory subdirs)))
+unchanged when SUBDIRS is nil, or names the root itself (a `+.' keep
+entry)."
+  (let ((normalized (mapcar #'file-name-as-directory subdirs)))
+    (if (or (null normalized) (member "./" normalized))
+        files
       (seq-filter
        (lambda (f)
          (seq-some (lambda (sd) (string-prefix-p sd f)) normalized))
