@@ -6,6 +6,10 @@
 
 ## master (unreleased)
 
+### New features
+
+- [#1518](https://github.com/bbatsov/projectile/issues/1518): Set `projectile-raise-compilation-buffer` to `t` to revisit the output of a lifecycle command instead of starting it again.
+
 ### Bugs fixed
 
 - [#2203](https://github.com/bbatsov/projectile/issues/2203): Fix `projectile-project-root` signaling `file-missing` on Emacs builds that no longer ship `tramp-archive.el` but still carry an autoload for it.

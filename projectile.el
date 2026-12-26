@@ -1611,6 +1611,17 @@ shared compilation buffer, as in plain Emacs."
                       (const :tag "Lifecycle command" command)))
   :package-version '(projectile . "3.4.0"))
 
+(defcustom projectile-raise-compilation-buffer nil
+  "Whether repeating a lifecycle command should show its existing output.
+
+When non-nil, running the same phase in the same project and build
+directory selects its output buffer, even after the process finishes.
+With a prefix argument, prompt for a new command as usual.  See also
+`projectile-compilation-buffer-scope' for keeping separate buffers."
+  :group 'projectile
+  :type 'boolean
+  :package-version '(projectile . "3.6.0"))
+
 ;; Remove in 4.0.  Superseded by `projectile-compilation-buffer-scope', which
 ;; folds them in - setting both booleans is what its two-element list means.
 (defvar projectile-per-project-compilation-buffer nil
@@ -13855,6 +13866,12 @@ Duplicates are handled according to
     (ring-insert history command))
    (t (ring-insert history command))))
 
+(defvar-local projectile--compilation-context nil
+  "The project, build directory and phase paired with the command run here.")
+
+;; `recompile' resets the major mode before restoring `compilation-arguments'.
+(put 'projectile--compilation-context 'permanent-local t)
+
 (cl-defun projectile--run-project-cmd
     (command command-map &key command-type directory show-prompt prompt-prefix save-buffers use-comint-mode buffer-name-function no-cache)
   "Run a project COMMAND, typically a test- or compile command.
@@ -13943,7 +13960,18 @@ The command actually run is returned."
     ;; Substitute placeholders: %p -> project name
     (when (string-match-p "%p" command)
       (setq command (string-replace "%p" (projectile-project-name project-root) command)))
-    (projectile-run-compilation command use-comint-mode)
+    (let ((output (projectile-run-compilation command use-comint-mode)))
+      ;; Record the actual buffer, even with a custom naming function.
+      (when (and projectile-raise-compilation-buffer command-type
+                 (stringp command) (buffer-live-p output))
+        (let ((key (list project-root default-directory command-type))
+              (rerun-command (copy-sequence command)))
+          (with-current-buffer output
+            ;; Only an unchanged `recompile' reuses this exact string.  A
+            ;; fresh `compile' can use the same text for a different project.
+            (setq-local compilation-arguments
+                        (cons rerun-command (cdr compilation-arguments)))
+            (setq projectile--compilation-context (cons key rerun-command))))))
     command))
 
 (defcustom projectile-use-comint-mode nil
@@ -14042,6 +14070,20 @@ subproject build from a whole-project one at the prompt."
               (string-trim-right prompt "[ :]+")
               (file-relative-name base (projectile-acquire-root))))))
 
+(defun projectile--raise-compilation (directory phase)
+  "Show PHASE's output in DIRECTORY for this project and return its command.
+Return nil if there is no matching compilation buffer."
+  (let ((key (list (projectile-acquire-root) directory phase)))
+    (seq-some
+     (lambda (buffer)
+       (let ((context (buffer-local-value 'projectile--compilation-context buffer)))
+         (when (and (equal key (car context))
+                    (eq (cdr context)
+                        (car (buffer-local-value 'compilation-arguments buffer))))
+           (pop-to-buffer buffer)
+           (cdr context))))
+     (buffer-list))))
+
 (defun projectile--run-lifecycle-phase (phase show-prompt &optional base)
   "Run the current project's command for lifecycle PHASE.
 PHASE is a symbol naming an entry of `projectile--lifecycle-phases'.
@@ -14050,18 +14092,21 @@ With SHOW-PROMPT non-nil force prompting for the command, as in
 phase's compilation directory is resolved against instead of the project
 root (see `projectile-compilation-dir')."
   (let* ((descriptor (projectile--phase-descriptor phase))
-         (directory (projectile-compilation-dir base))
-         (command (funcall (plist-get descriptor :command-fn) directory))
-         (command-map (if (projectile--cache-project-commands-p)
-                          (symbol-value (plist-get descriptor :cmd-map)))))
-    (projectile--run-project-cmd command command-map
-                                 :command-type phase
-                                 :directory directory
-                                 :show-prompt show-prompt
-                                 :prompt-prefix (projectile--lifecycle-prompt descriptor base)
-                                 :save-buffers (plist-get descriptor :save-buffers)
-                                 :no-cache (projectile--phase-command-dynamic-p phase)
-                                 :use-comint-mode (projectile-use-comint-mode-p phase))))
+         (directory (projectile-compilation-dir base)))
+    ;; Even resolving a command can prompt, for instance for a CMake preset.
+    (or (and projectile-raise-compilation-buffer (not show-prompt)
+             (projectile--raise-compilation directory phase))
+        (let* ((command (funcall (plist-get descriptor :command-fn) directory))
+               (command-map (if (projectile--cache-project-commands-p)
+                                (symbol-value (plist-get descriptor :cmd-map)))))
+          (projectile--run-project-cmd command command-map
+                                       :command-type phase
+                                       :directory directory
+                                       :show-prompt show-prompt
+                                       :prompt-prefix (projectile--lifecycle-prompt descriptor base)
+                                       :save-buffers (plist-get descriptor :save-buffers)
+                                       :no-cache (projectile--phase-command-dynamic-p phase)
+                                       :use-comint-mode (projectile-use-comint-mode-p phase))))))
 
 ;;;###autoload
 (defun projectile-configure-project (arg)
