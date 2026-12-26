@@ -13869,6 +13869,9 @@ Duplicates are handled according to
 (defvar-local projectile--compilation-context nil
   "The project, build directory and phase paired with the command run here.")
 
+;; `recompile' resets the major mode before restoring `compilation-arguments'.
+(put 'projectile--compilation-context 'permanent-local t)
+
 (cl-defun projectile--run-project-cmd
     (command command-map &key command-type directory show-prompt prompt-prefix save-buffers use-comint-mode buffer-name-function no-cache)
   "Run a project COMMAND, typically a test- or compile command.
@@ -13959,12 +13962,16 @@ The command actually run is returned."
       (setq command (string-replace "%p" (projectile-project-name project-root) command)))
     (let ((output (projectile-run-compilation command use-comint-mode)))
       ;; Record the actual buffer, even with a custom naming function.
-      ;; Reusing it for another compilation resets its local variables.
       (when (and projectile-raise-compilation-buffer command-type
                  (stringp command) (buffer-live-p output))
-        (let ((key (list project-root default-directory command-type)))
+        (let ((key (list project-root default-directory command-type))
+              (rerun-command (copy-sequence command)))
           (with-current-buffer output
-            (setq projectile--compilation-context (cons key command))))))
+            ;; Only an unchanged `recompile' reuses this exact string.  A
+            ;; fresh `compile' can use the same text for a different project.
+            (setq-local compilation-arguments
+                        (cons rerun-command (cdr compilation-arguments)))
+            (setq projectile--compilation-context (cons key rerun-command))))))
     command))
 
 (defcustom projectile-use-comint-mode nil
@@ -14070,7 +14077,9 @@ Return nil if there is no matching compilation buffer."
     (seq-some
      (lambda (buffer)
        (let ((context (buffer-local-value 'projectile--compilation-context buffer)))
-         (when (equal key (car context))
+         (when (and (equal key (car context))
+                    (eq (cdr context)
+                        (car (buffer-local-value 'compilation-arguments buffer))))
            (pop-to-buffer buffer)
            (cdr context))))
      (buffer-list))))

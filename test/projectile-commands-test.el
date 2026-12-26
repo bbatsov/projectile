@@ -625,6 +625,26 @@
         (expect 'projectile-compilation-command :to-have-been-called-times 1)
         (expect 'projectile-maybe-read-command :to-have-been-called-times 1))))
 
+  (it "recognizes a recompile but not a new build reusing the output buffer"
+    (with-temp-buffer
+      (let ((projectile-raise-compilation-buffer t)
+            (projectile-project-compilation-cmd "make")
+            (compilation-read-command nil))
+        (spy-on 'compile :and-call-fake
+                (lambda (command _comint)
+                  (setq-local compilation-arguments (list command))
+                  (current-buffer)))
+        (projectile-compile-project nil)
+        ;; `recompile' passes the original command through a mode reset.
+        (let ((command (car compilation-arguments)))
+          (compilation-mode)
+          (setq-local compilation-arguments (list command)))
+        (expect (projectile--raise-compilation "/proj/" 'compile) :to-equal "make")
+        (compilation-mode)
+        ;; A different project may reuse both the buffer and the command text.
+        (setq-local compilation-arguments (list projectile-project-compilation-cmd))
+        (expect (projectile--raise-compilation "/proj/" 'compile) :to-be nil))))
+
   (it "keeps subproject builds separate and respects the default behavior"
     (with-temp-buffer
       (let ((projectile-raise-compilation-buffer t)
