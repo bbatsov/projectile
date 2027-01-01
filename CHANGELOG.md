@@ -12,6 +12,7 @@
 
 ### Bugs fixed
 
+- [#2225](https://github.com/bbatsov/projectile/pull/2225): Fix hybrid indexing with a single `+` keep entry in `.projectile` matching the ignore rules against names relative to the kept directory, so `-src/gen/` under `+src/` ignored nothing.
 - [#2223](https://github.com/bbatsov/projectile/pull/2223): Fix `projectile-consult-find-file` listing the files Projectile ignores under hybrid and native indexing, and the ones outside the dirconfig's kept directories.
 - [#2223](https://github.com/bbatsov/projectile/pull/2223): Fix a `+.` keep entry in `.projectile` leaving the project empty when the indexing command is a pipeline, which can't take the kept directories as arguments.
 - [#2222](https://github.com/bbatsov/projectile/pull/2222): Fix asynchronous indexing of remote projects on Windows, which ran the local `sh` path found on `exec-path` on the remote host instead of its `/bin/sh`.
