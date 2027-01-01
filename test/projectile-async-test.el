@@ -77,12 +77,22 @@ that stores into it as the async callback."
   (it "appends shell-quoted pathspecs to the command"
     (projectile-test-with-async-result result
       (projectile-files-via-ext-command-async
-       temporary-file-directory "printf 'args: %s\\0' --"
+       temporary-file-directory "printf '%s/x\\0'"
        (lambda (files err)
          (setf (nth 1 result) files (nth 2 result) err (nth 0 result) t))
        '("src dir" "test"))
       (expect (projectile-test-wait-for (lambda () (nth 0 result))) :to-be-truthy)
-      (expect (nth 1 result) :to-equal '("args: --" "args: src dir" "args: test"))))
+      (expect (nth 1 result) :to-equal '("src dir/x" "test/x"))))
+
+  (it "keeps the listing to the pathspecs when the command widens them"
+    (projectile-test-with-async-result result
+      (projectile-files-via-ext-command-async
+       temporary-file-directory "printf '%s\\0' src/a other/b ."
+       (lambda (files err)
+         (setf (nth 1 result) files (nth 2 result) err (nth 0 result) t))
+       '("src"))
+      (expect (projectile-test-wait-for (lambda () (nth 0 result))) :to-be-truthy)
+      (expect (nth 1 result) :to-equal '("src/a"))))
 
   (it "reports an error (and leaves files nil) when the command exits non-zero"
     (projectile-test-with-async-result result
