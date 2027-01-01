@@ -5440,12 +5440,15 @@ CALLER is accepted for backward compatibility but no longer used."
                    (projectile--dir-files-alien-maybe-async project-root vcs subdirs)))
               (let ((dirs (projectile-get-project-directories project-root)))
                 (cond
-                 ((and (eq projectile-indexing-method 'hybrid) (cdr dirs))
+                 ((and (eq projectile-indexing-method 'hybrid)
+                       (not (equal dirs (list project-root))))
                   ;; Hybrid + dirconfig `+' keep entries: batch the
                   ;; external command into a single invocation with
                   ;; the kept subdirectories as pathspecs, then run
                   ;; projectile-adjust-files once over the combined
-                  ;; result.  Avoids one shell-out per kept directory.
+                  ;; result.  Avoids one shell-out per kept directory,
+                  ;; and matches the ignore rules against root-relative
+                  ;; names, as they are written.
                   (let* ((vcs (projectile-project-vcs project-root))
                          (subdirs (mapcar
                                    (lambda (d) (file-relative-name d project-root))
@@ -5455,9 +5458,7 @@ CALLER is accepted for backward compatibility but no longer used."
                      (projectile--dir-files-alien-maybe-async project-root vcs subdirs))))
                  (t
                   ;; Native, or hybrid without keep entries: walk each
-                  ;; project directory.  For native this is the only
-                  ;; implementation; for hybrid+single-dir it's
-                  ;; equivalent to the batched call above.
+                  ;; project directory.
                   (mapcan
                    (lambda (dir)
                      (let ((files (projectile-dir-files dir project-root)))

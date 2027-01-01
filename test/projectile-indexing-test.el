@@ -197,25 +197,30 @@
       (expect 'projectile-files-via-ext-command :to-have-been-called-times 1)
       (expect (spy-calls-args-for 'projectile-files-via-ext-command 0)
               :to-equal (list "/my/root/" projectile-git-command '("src/" "test/")))))
-  (it "leaves the single-keep-dir case on the per-directory path"
-    (spy-on 'projectile-project-vcs :and-return-value 'git)
-    (spy-on 'projectile-dir-files-alien :and-return-value '("a.el"))
-    (spy-on 'projectile-adjust-files :and-call-fake (lambda (_p _v files) files))
-    (spy-on 'projectile-parse-dirconfig-file :and-return-value
-            (make-projectile-dirconfig :keep '("src/")))
-    (spy-on 'projectile-project-root :and-return-value "/my/root/")
-    (spy-on 'file-directory-p :and-call-fake
-            (lambda (filename)
-              (member filename '("/my/root/" "/my/root/src/"))))
-    (let ((projectile-indexing-method 'hybrid)
-          (projectile-enable-caching nil)
-          (projectile-files-cache-expire nil))
-      (projectile-project-files "/my/root/"))
-    ;; With one keep entry there are no extra shell calls to save, so
-    ;; we keep going through projectile-dir-files (which threads vcs
-    ;; through to projectile-dir-files-alien).
-    (expect 'projectile-dir-files-alien
-            :to-have-been-called-with "/my/root/src/" 'git)))
+  (it "matches the ignore rules against root-relative names with a single keep dir"
+    ;; A lone keep entry used to be listed from inside the kept dir, so
+    ;; the rules saw "gen/out.c" instead of "src/gen/out.c".
+    (projectile-test-with-sandbox
+     (projectile-test-with-files
+      ("project/" "project/src/" "project/src/gen/" "project/gen/"
+       "project/src/main.c" "project/src/gen/out.c" "project/gen/top.c")
+      (let ((root (projectile-test-project-root))
+            (projectile-enable-caching nil)
+            (projectile-git-use-fd nil))
+        (let ((default-directory root))
+          (call-process "git" nil nil nil "init")
+          (call-process "git" nil nil nil "add" "-A"))
+        (dolist (case '(("+src/\n-src/gen/\n" "src/main.c")
+                        ("+src/\n-/gen/\n" "src/gen/out.c" "src/main.c")))
+          (with-temp-file (expand-file-name ".projectile" root)
+            (insert (car case)))
+          (clrhash projectile--dirconfig-cache)
+          (let ((native (let ((projectile-indexing-method 'native))
+                          (projectile-project-files root)))
+                (hybrid (let ((projectile-indexing-method 'hybrid))
+                          (projectile-project-files root))))
+            (expect native :to-have-same-items-as (cdr case))
+            (expect hybrid :to-have-same-items-as (cdr case)))))))))
 
 (describe "projectile-project-files single-directory relativization"
   (it "returns the directory listing as-is when the only dir is the project root"
