@@ -4112,13 +4112,11 @@ available for inspection."
   "Get a list of relative file names in the project ROOT by executing COMMAND.
 
 PATHSPECS, when non-nil, is a list of subdirectories (relative to
-ROOT) appended to COMMAND as positional arguments.  Each entry is
-shell-quoted before being appended.  All of the indexing commands
-shipped with Projectile (`git ls-files', `fd', `find', `hg locate'
-etc.) accept additional path arguments at the end of the command
-line; users with heavily customised commands that don't should
-either not rely on `+' keep entries in `.projectile' or arrange
-their command to accept positional paths.
+ROOT) appended to COMMAND as positional arguments, unless COMMAND is a
+pipeline.  Each entry is shell-quoted before being appended.  The
+listing is then kept to the files under PATHSPECS, so a command that
+ignores them, or widens them with path arguments of its own, still
+lists only those files.
 
 If `command' is nil or an empty string, return nil.
 This allows commands to be disabled.
@@ -4136,8 +4134,10 @@ project.  Either way COMMAND's stderr is captured into the
 Only text sent to standard output is taken into account."
   (when (and (stringp command) (not (string-empty-p command)))
     (let* ((default-directory root)
-           ;; A pipeline can't take the pathspecs; run it unrestricted and
-           ;; filter its output below instead.
+           ;; A pipeline can't take the pathspecs, so it runs unrestricted.
+           ;; Either way the output is filtered below: a command can carry
+           ;; path arguments of its own, like the `.' that ends
+           ;; `projectile-jj-command', and jj lists the union of the two.
            (pathspecs-on-command (and (projectile--command-accepts-pathspecs-p command)
                                       pathspecs))
            (full-command (projectile--ext-command-line command pathspecs-on-command))
@@ -4169,9 +4169,7 @@ Only text sent to standard output is taken into account."
                      "Projectile indexing command failed with exit code %d: %s\n\
 See the *projectile-files-errors* buffer for details"
                      exit-code full-command)))))
-              (if pathspecs-on-command
-                  files
-                (projectile--restrict-to-subdirs files pathspecs))))
+              (projectile--restrict-to-subdirs files pathspecs)))
         (when (file-exists-p errors-file)
           (delete-file errors-file))))))
 
@@ -4228,10 +4226,9 @@ Remote ROOTs are handled via TRAMP (`make-process' is given a non-nil
            (errors-file (make-nearby-temp-file "projectile-files-errors"))
            (errors-localname (or (file-remote-p errors-file 'localname) errors-file))
            ;; See the synchronous runner: a pipeline can't take the pathspecs,
-           ;; so it runs unrestricted and its output is filtered instead.
+           ;; and the output is filtered by them either way.
            (pathspecs-on-command (and (projectile--command-accepts-pathspecs-p command)
                                       pathspecs))
-           (restrict (unless pathspecs-on-command pathspecs))
            (full-command (concat "{ " (projectile--ext-command-line command pathspecs-on-command)
                                  "; } 2>" (shell-quote-argument errors-localname)))
            (stdout-buffer (generate-new-buffer " *projectile-async-index*"))
@@ -4261,7 +4258,7 @@ Remote ROOTs are handled via TRAMP (`make-process' is given a non-nil
                             (files (projectile--restrict-to-subdirs
                                     (with-current-buffer stdout-buffer
                                       (projectile--ext-command-output-files))
-                                    restrict)))
+                                    pathspecs)))
                         (cond
                          ;; Clean exit: pass the listing through.
                          ((and (numberp exit-code) (zerop exit-code))

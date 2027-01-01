@@ -607,11 +607,13 @@
                       :to-equal '("foo" "bar/baz" "quux")))
 
           (it "appends shell-quoted pathspecs to the command when supplied"
+              ;; an unquoted "src dir" would come back as two names, and
+              ;; neither lives under a pathspec
               (expect (projectile-files-via-ext-command
-                       temporary-file-directory "printf 'args: %s\\0' --"
+                       temporary-file-directory "printf '%s/x\\0'"
                        '("src dir" "test"))
                       :to-equal
-                      '("args: --" "args: src dir" "args: test"))))
+                      '("src dir/x" "test/x"))))
 
 (describe "projectile-get-all-sub-projects"
   (it "excludes out-of-project submodules"
@@ -1265,7 +1267,28 @@
                "find . -type f | cut -c3- | tr \'\\n\' \'\\0\'"))
           (let ((files (projectile-project-files root)))
             (expect files :to-contain "src/a.txt")
-            (expect files :not :to-contain "other/c.txt"))))))))
+            (expect files :not :to-contain "other/c.txt")))))))
+
+  (it "restricts the listing for a command that widens the pathspecs"
+    ;; `projectile-jj-command' ends in `.', and jj lists the union of that
+    ;; and the kept directories appended after it
+    (assume (executable-find "jj") "jj is not available")
+    (projectile-test-with-sandbox
+     (projectile-test-with-files
+      ("project/" "project/src/a.txt" "project/other/c.txt")
+      (let* ((root (projectile-test-project-root))
+             (default-directory root)
+             (process-environment (append '("JJ_USER=Test" "JJ_EMAIL=test@test.com")
+                                          process-environment)))
+        (projectile-test-init-jj-repo root)
+        (with-temp-file (expand-file-name ".projectile" root)
+          (insert "+src/\n"))
+        (spy-on 'projectile-project-root :and-return-value root)
+        ;; a colocated workspace has a `.git' too, which would win
+        (spy-on 'projectile-project-vcs :and-return-value 'jj)
+        (let ((projectile-enable-caching nil)
+              (projectile-indexing-method 'alien))
+          (expect (projectile-project-files root) :to-equal '("src/a.txt"))))))))
 
 (describe "caching a file the VCS ignores (#1075)"
   ;; Projectile's own ignore rules know nothing about .gitignore, so opening

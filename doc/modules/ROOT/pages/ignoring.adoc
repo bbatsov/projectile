@@ -12,8 +12,8 @@ NOTE: All three indexing methods honor the `-` ignore and `!` unignore entries
 below.  Under `alien` the ignore entries are handed to the external indexing
 tool as exclusion arguments (see xref:indexing.adoc#alien-ignores[Indexing]).
 The `+` keep entries apply everywhere too: under `alien` they are passed to the
-indexing tool as path arguments, or applied to its output for the few tools that
-can't take them.
+indexing tool as path arguments where it takes them, and applied to its output
+either way.
 
 If you'd like to instruct Projectile to ignore certain files in a
 project, when indexing it you can do so in the `.projectile` file by
@@ -151,9 +151,12 @@ handles every package's build output, and one `-node_modules/` catches both the
 top-level and the nested one.
 
 NOTE: Under `alien` the kept directories are handed to the indexing tool as
-path arguments (`git ls-files -- src tests`, `fd --search-path`), so the
-restriction costs nothing extra. Tools whose command is a shell pipeline can't
-take path arguments, so there the listing is filtered inside Emacs instead.
+path arguments (`git ls-files -- src tests`, `fd --search-path`), so it doesn't
+list the rest of the project. Tools whose command is a shell pipeline can't
+take path arguments and list everything. Either way Projectile keeps the
+listing to the kept directories inside Emacs, since a command can also widen
+the paths it's given: the default `jj` command ends in `.`, so `jj` lists the
+whole project whatever paths follow.
 
 ==== Rescuing a file the ignore rules would drop
 

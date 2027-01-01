@@ -280,7 +280,7 @@ NOTE: An exclusion argument can't be taken back, so a project whose dirconfig
 has `!` ensure entries is filtered in Emacs Lisp under `alien` too, rather than
 pushed down - the rules are the same, only the fast path is given up. Dirconfig
 `+` keep entries are passed to the tool as path arguments where it takes them,
-and applied to its output where it doesn't.
+and applied to its output either way.
 
 NOTE: No indexing method can add back files the external tool never listed in
 the first place (because `.gitignore` excludes them); only `hybrid` does that,
